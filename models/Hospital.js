@@ -32,6 +32,16 @@ const hospitalSchema = new mongoose.Schema({
         type : String,
         required : [true, 'Please add a region'],
     }  
+},{
+    toJSON : {virtuals : true},
+    toObject : {virtuals : true}
+});
+
+hospitalSchema.virtual('appointments', {
+    ref : 'Appointment',
+    localField : '_id',
+    foreignField : 'hospital',
+    justOne : false
 });
 
 module.exports = mongoose.model('Hospital', hospitalSchema);
