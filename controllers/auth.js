@@ -1,4 +1,3 @@
-const e = require('express');
 const User = require('../models/User');
 
 //@desc    Register a user
@@ -17,6 +16,7 @@ exports.register = async (req, res, next) => {
             password, 
             role
         });
+        console.log(1)
 
         // const token = user.getSignedJwtToken();
         // res.status(200).json({success: true});
@@ -29,27 +29,45 @@ exports.register = async (req, res, next) => {
 }
 
 exports.login = async (req, res, next) => {
-    const {email, password} = req.body;
+    try {
+        const {email, password} = req.body;
 
-    if (!email || !password) {
-        return res.status(400).json({success: false, msg: 'Please provide an email and password'});
+        if (!email || !password) {
+            return res.status(400).json({success: false, msg: 'Please provide an email and password'});
+        }
+
+        const user = await User.findOne({email}).select('+password');
+
+        if (!user) {
+            return res.status(400).json({success: false, msg: 'Invalid credentials'});
+        }
+
+        const isMatch = await user.matchPassword(password);
+
+        if (!isMatch) {
+            return res.status(400).json({success: false, msg: 'Invalid credentials'});
+        }
+
+        // const token = user.getSignedJwtToken();
+        // res.status(200).json({success: true, token});
+        sendTokenResponse(user, 200, res);
     }
 
-    const user = await User.findOne({email}).select('+password');
-
-    if (!user) {
-        return res.status(400).json({success: false, msg: 'Invalid credentials'});
+    catch {
+        return res.status(401).json({success:false, msg : "Cannnot convert email or username to string"});
     }
+}
 
-    const isMatch = await user.matchPassword(password);
+exports.logout = async(req, res, next) =>{
+    res.cookie('token', 'none', {
+        expires : new Date(Date.now()+10*1000),
+        httpOnly: true
+    });
 
-    if (!isMatch) {
-        return res.status(400).json({success: false, msg: 'Invalid credentials'});
-    }
-
-    // const token = user.getSignedJwtToken();
-    // res.status(200).json({success: true, token});
-    sendTokenResponse(user, 200, res);
+    res.status(200).json({
+        success : true,
+        data : {}
+    })
 }
 
 const sendTokenResponse = (user, statusCode, res) => {
@@ -65,6 +83,9 @@ const sendTokenResponse = (user, statusCode, res) => {
     }
     res.status(statusCode).cookie('token',token, options).json({
         success: true, 
+        _id:user.id,
+        name:user.name,
+        email:user.email,
         token
     });
 }
